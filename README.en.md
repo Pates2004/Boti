@@ -15,7 +15,7 @@ Boti controls a Windows PC from a private Telegram chat. The bot runs on an alwa
 
 ## Install the Windows helper
 
-1. Download and run the Windows x64 installer from [Releases](https://github.com/Pates2004/Boti/releases). The application requires the [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0).
+1. Download and run the Windows x64 installer from [Releases](https://github.com/Pates2004/Boti/releases). Keep `C:\Program Files\Boti Windows` or choose a dedicated folder on a local NTFS drive, such as `D:\Boti Windows`. The application requires the [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0).
 2. Send `/newbot` to [BotFather](https://t.me/BotFather). Choose a bot name and copy its token.
 3. Open **Boti → Ustawienia** (Settings). The Windows interface is in Polish. Enter the bot token and your private **Chat ID**. Use **Odczytaj Chat ID** (Find chat ID) to find it by sending the displayed challenge in your private chat with the bot.
 4. Under **Adres serwera** (Server address), enter the LAN IPv4 address of the host that will run the container. Choose the connected **Ethernet** adapter by its hardware description and Windows connection name. Under **Ścieżka folderu na serwerze** (Server folder), enter an absolute path on that host, such as `/mnt/tank/boti` on TrueNAS, `/volume1/docker/boti` on Synology, or `/srv/boti` on Linux.
@@ -56,7 +56,7 @@ Press `Ctrl+C` to stop following the logs while leaving the container running. W
 - With the PC switched on, send `/status`. A response verifies the path from Telegram through the server to the Windows helper. Use `/on` while the PC is running to check that the bot can send the wake packet.
 - For the first physical test, save your work and stay within reach of the power button. Send `/off`, wait for a full shutdown, then send `/on` and check `/status`. Boti reports when Windows does not support sleep. Wake from full shutdown depends on the firmware, adapter, and network.
 - The tray menu shows status and logs for the **Windows helper** and can restart or stop it. The Telegram bot log is on the server. Run one container instance per token.
-- To update, install the new Windows build using your existing settings. If the Windows address, server address, or Telegram credentials change, save again, export a fresh configuration, and apply it on the server.
+- For an update, the wizard suggests the current folder. If you choose a new folder, Setup moves your profile with the helper's certificate and key. A regular uninstall keeps the profile for a future reinstall. With the same network addresses, the existing server files continue to work. If the Windows address, server address, or Telegram credentials change, save again, export a fresh configuration, and apply it on the server.
 
 [Plain-text installation instructions in Polish](readme.txt)
 
@@ -70,3 +70,5 @@ python -m pip install PyInstaller==6.22.3 pywin32==312
 ```
 
 The installer is written to `Installfiles`. Use `-WorkDirectory` to select a build directory. The configurator is in `windows/desktop`, the service is in `windows/service.py` and `windows/agent.py`, and `truenas` contains the bot and the shared Compose template. [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+Run the path and migration checks with `dotnet run --project tests/Boti.InstallationChecks.csproj -- <empty-test-data-directory>`. They use a mock profile and leave Windows services untouched.

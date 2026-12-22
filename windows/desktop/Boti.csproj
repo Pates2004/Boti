@@ -8,10 +8,11 @@
     <PublishSelfContained>false</PublishSelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <ApplicationIcon>../installer/Boti.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Boti.InstallationChecks" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
     <EmbeddedResource Include="../../truenas/bot.py" LogicalName="Boti.bot.py" />
     <EmbeddedResource Include="../../truenas/compose.yaml" LogicalName="Boti.compose.yaml" />

@@ -6,14 +6,15 @@ Serwer: wgraj pliki wyeksportowane z konfiguratora i uruchom kontener.
 
 1. Zainstaluj Boti w Windows
 ---------------------------
-Uruchom instalator Boti dla Windows x64 z sekcji Releases i przejdź
-przez kreator. Na końcu wybierz „Otwórz Boti”. Przy pierwszym uruchomieniu
-pojawią się ustawienia. Później otworzysz je z menu Start albo z menu
-ikony zasobnika.
+Uruchom instalator Boti dla Windows x64 z sekcji Releases. W kreatorze
+możesz zostawić C:\Program Files\Boti Windows albo wybrać inny osobny
+folder na lokalnym dysku NTFS, np. D:\Boti Windows. Przy aktualizacji
+kreator podpowie dotychczasową ścieżkę. Na końcu wybierz „Otwórz Boti”.
+Ustawienia otworzysz też z menu Start albo z menu ikony zasobnika.
 
 Boti wymaga .NET Desktop Runtime 10 x64. Jeśli środowiska brakuje,
 Windows wyświetli standardowe okno z odnośnikiem do pobrania.
-Dane aplikacji i dziennik są w C:\Program Files\Boti Windows.
+Dane aplikacji i dziennik znajdują się w wybranym folderze instalacji.
 
 2. Wpisz ustawienia
 -------------------
@@ -97,7 +98,13 @@ a po uśpieniu wznawia sesję, jeśli sprzęt obsługuje wybudzenie.
 
 5. Aktualizacja
 ---------------
-Po instalacji nowszego wydania możesz użyć poprzednich ustawień.
+Zainstaluj nowe wydanie nad poprzednim lub wskaż w kreatorze inny
+folder. Instalator wykorzysta zachowany profil, przeniesie go w razie
+zmiany folderu i przywróci pracę wcześniej uruchomionej usługi.
+Przy tych samych adresach i ustawieniach po stronie serwera pozostaw
+dotychczasowe pliki. Po instalacji sprawdź /status.
+
+Zwykła deinstalacja pozostawia profil na wypadek ponownej instalacji.
 Po zmianie tokena, Chat ID, adresacji lub folderu na serwerze zapisz
 i wyeksportuj ustawienia ponownie. Zastosuj eksport i zrestartuj
 aplikację na serwerze.

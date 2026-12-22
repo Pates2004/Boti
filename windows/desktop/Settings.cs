@@ -1,10 +1,8 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -45,25 +43,26 @@ internal static class Storage
     internal static void PrepareDirectories()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
-        var directory = Directory.CreateDirectory(Data);
+        var directory = new DirectoryInfo(Data);
+        var security = InstallLocation.CreateDirectorySecurity(privateData: true);
+        if (!directory.Exists)
+            directory.Create(security);
         if (directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
             throw new InvalidOperationException("Katalog ustawień musi znajdować się bezpośrednio w folderze programu.");
-        var acl = new DirectorySecurity();
-        acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        foreach (var sid in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
-            acl.AddAccessRule(new FileSystemAccessRule(
-                new SecurityIdentifier(sid, null), FileSystemRights.FullControl,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None, AccessControlType.Allow));
-        directory.SetAccessControl(acl);
+        directory.SetAccessControl(security);
     }
 
-    internal static Settings? Load()
+    internal static Settings? Load() => Load(SettingsPath);
+
+    internal static Settings? Load(string path)
     {
-        if (!File.Exists(SettingsPath))
-            return null;
-        return JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsPath), Json)
-            ?? throw new InvalidDataException("Plik ustawień Boti jest nieprawidłowy.");
+        try
+        {
+            return JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Json)
+                ?? throw new InvalidDataException("Plik ustawień Boti jest nieprawidłowy.");
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
     }
 
     internal static string ReadBotLabel()

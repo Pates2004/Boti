@@ -13,7 +13,7 @@ internal static class Program
         string? command = args.FirstOrDefault();
         if (command == "--setup-check-runtime")
             return 0;
-        if (command is "--setup-install" or "--setup-stop" or "--setup-remove")
+        if (command?.StartsWith("--setup-", StringComparison.Ordinal) == true)
             return Setup(command, args);
 
         ApplicationConfiguration.Initialize();
@@ -88,18 +88,34 @@ internal static class Program
             return 5;
         try
         {
-            WindowsService.RequireInstalledRoot();
             switch (command)
             {
+                case "--setup-check-directory":
+                case "--setup-prepare":
+                {
+                    if (arguments.Length != 3)
+                        return 2;
+                    string? previous = string.IsNullOrEmpty(arguments[2]) ? null : arguments[2];
+                    if (command == "--setup-prepare")
+                        InstallLocation.PrepareDestination(arguments[1], previous);
+                    else
+                        InstallLocation.CheckDestination(arguments[1], previous);
+                    return 0;
+                }
                 case "--setup-install":
-                    WindowsService.Install(arguments.Contains("--resume"));
+                    WindowsService.Install(arguments.Contains("--resume"), arguments.Contains("--keep-stopped"));
                     return 0;
                 case "--setup-stop":
-                    var state = WindowsService.Status();
-                    if (state is null or ServiceControllerStatus.Stopped)
-                        return 0;
-                    WindowsService.Stop();
-                    return state is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending ? 10 : 0;
+                    return WindowsService.StopForUpgrade(arguments.ElementAtOrDefault(1) ?? Storage.Root) ? 10 : 0;
+                case "--setup-resume-at":
+                    WindowsService.ResumeUpgrade(arguments[1]);
+                    return 0;
+                case "--setup-relocate":
+                    return InstallMigration.Relocate(arguments[1], arguments[2]) ? 10 : 0;
+                case "--setup-clean-source":
+                    WindowsService.RequireInstalledRoot();
+                    InstallMigration.RemoveMigratedCopies(arguments[1], Storage.Root);
+                    return 0;
                 case "--setup-remove":
                     WindowsService.Uninstall();
                     return 0;

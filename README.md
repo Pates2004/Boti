@@ -15,7 +15,7 @@ Boti pozwala sterować komputerem z Windows z prywatnego czatu Telegrama. Bot dz
 
 ## Zainstaluj pomocnika w Windows
 
-1. Pobierz i uruchom instalator Windows x64 z sekcji [Releases](https://github.com/Pates2004/Boti/releases). Aplikacja wymaga [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0).
+1. Pobierz i uruchom instalator Windows x64 z sekcji [Releases](https://github.com/Pates2004/Boti/releases). Zostaw `C:\Program Files\Boti Windows` lub wybierz osobny folder na lokalnym dysku NTFS, np. `D:\Boti Windows`. Aplikacja wymaga [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0).
 2. W Telegramie wyślij `/newbot` do [BotFather](https://t.me/BotFather). Wybierz nazwę bota i skopiuj jego token.
 3. Otwórz **Boti → Ustawienia**. Wpisz token i własny prywatny **Chat ID**. Przycisk **Odczytaj Chat ID** pozwala ustalić identyfikator przez wysłanie wskazanej wiadomości w prywatnym czacie z botem.
 4. W polu **Adres serwera** wpisz adres IPv4 komputera lub urządzenia, na którym uruchomisz kontener. Wybierz podłączoną kartę **Ethernet** po modelu urządzenia i nazwie połączenia wykrytych w Windows. W polu **Ścieżka folderu na serwerze** wpisz pełną ścieżkę w systemie serwera, np. `/mnt/tank/boti` dla TrueNAS, `/volume1/docker/boti` dla Synology albo `/srv/boti` dla Linuksa.
@@ -56,7 +56,7 @@ docker compose logs -f boti
 - Gdy komputer jest włączony, wyślij `/status`. Odpowiedź potwierdza drogę Telegram → serwer → pomocnik Windows. Możesz też wysłać `/on` bez wyłączania komputera i sprawdzić, czy bot potwierdzi wysłanie pakietu.
 - Przy pierwszym teście fizycznym zapisz pracę i zapewnij sobie dostęp do przycisku zasilania. Użyj `/off`, zaczekaj na pełne zamknięcie, następnie wyślij `/on` i sprawdź `/status`. Uśpienie zależy od sprzętu i Windows. Boti zgłasza brak dostępnego uśpienia. Wybudzanie po pełnym zamknięciu zależy od firmware, karty i sieci.
 - W menu zasobnika znajdziesz stan, log, ustawienia, restart i zatrzymanie **pomocnika Windows**. Log bota Telegrama jest na serwerze. Uruchom jedną instancję kontenera dla danego tokena.
-- Przy aktualizacji zainstaluj nowy EXE i użyj zapisanych ustawień. Po zmianie adresu serwera, adresu Windows lub danych Telegrama zapisz ustawienia, wyeksportuj pliki ponownie i zastosuj ten eksport na serwerze.
+- Przy aktualizacji kreator podpowiada bieżący folder. Jeśli wybierzesz inny, instalator przeniesie profil z certyfikatem i kluczem pomocnika. Zwykła deinstalacja pozostawia profil na wypadek ponownej instalacji. Przy tej samej adresacji dotychczasowe pliki serwera działają z nowym pomocnikiem. Po zmianie adresu serwera, adresu Windows lub danych Telegrama zapisz ustawienia, wyeksportuj pliki ponownie i zastosuj ten eksport na serwerze.
 
 [Instrukcja w formacie TXT](readme.txt)
 
@@ -70,3 +70,5 @@ python -m pip install PyInstaller==6.22.3 pywin32==312
 ```
 
 Gotowy instalator trafi do `Installfiles`. Parametr `-WorkDirectory` pozwala wskazać katalog roboczy. Kod konfiguratora jest w `windows/desktop`, usługi w `windows/service.py` i `windows/agent.py`, a bota i wspólny szablon Compose znajdziesz w `truenas`. [Informacje o komponentach zewnętrznych](THIRD_PARTY_NOTICES.md)
+
+Testy ścieżek i migracji uruchom poleceniem `dotnet run --project tests/Boti.InstallationChecks.csproj -- <pusty-katalog-na-dane-testowe>`. Używają fikcyjnego profilu, bez zmieniania usług Windows.

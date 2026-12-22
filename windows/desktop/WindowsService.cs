@@ -36,19 +36,50 @@ internal static class WindowsService
 
     internal static void RequireInstalledRoot()
     {
-        string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Boti Windows");
-        if (!string.Equals(Path.TrimEndingDirectorySeparator(Storage.Root), expected, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Otwórz Boti zainstalowane w folderze Program Files.");
+        InstallLocation.CheckInstalled(Storage.Root);
+        if (!IsRegisteredAt(Storage.Root))
+            throw new InvalidOperationException("Otwórz Boti z folderu zarejestrowanej usługi Windows.");
     }
 
-    internal static void Install(bool resume)
+    internal static bool IsRegisteredAt(string root)
     {
-        RequireInstalledRoot();
+        using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{Name}");
+        string? configuredBinary = (key?.GetValue("ImagePath") as string)?.Trim().Trim('"');
+        return configuredBinary is not null &&
+            string.Equals(Path.Combine(root, "Agent", "BotiAgent.exe"), configuredBinary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool StopForUpgrade(string root)
+    {
+        InstallLocation.CheckInstalled(root);
+        var state = Status();
+        if (state is null)
+            return false;
+        if (!IsRegisteredAt(root))
+            throw new InvalidOperationException("Usługa Boti jest zarejestrowana w innym folderze.");
+        bool running = state is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending;
+        Stop();
+        return running;
+    }
+
+    internal static void ResumeUpgrade(string root)
+    {
+        InstallLocation.CheckInstalled(root);
+        if (IsRegisteredAt(root))
+            Start();
+    }
+
+    internal static void Install(bool resume, bool keepStopped)
+    {
+        InstallLocation.CheckInstalled(Storage.Root);
         Storage.PrepareDirectories();
         if (!File.Exists(Agent))
             throw new InvalidOperationException("Brakuje pliku usługi BotiAgent.exe.");
         var saved = Storage.Load();
-        var verb = Status() is null ? "create" : "config";
+        var state = Status();
+        if (state is not null && !IsRegisteredAt(Storage.Root))
+            throw new InvalidOperationException("Usługa Boti jest zarejestrowana w innym folderze.");
+        var verb = state is null ? "create" : "config";
         RunSc(verb, Name, "binPath=", $"\"{Agent}\"", "obj=", "LocalSystem",
             "start=", saved?.ServiceAutostart == true ? "auto" : "demand",
             "DisplayName=", "Boti — pomocnik Windows");
@@ -57,16 +88,25 @@ internal static class WindowsService
         {
             SetFirewall(saved.NasIp);
             SetTrayAutostart(saved.TrayAutostart);
-            if (resume)
+            if (resume || state is null && !keepStopped)
+            {
                 Start();
+                CheckAgent(saved).GetAwaiter().GetResult();
+            }
         }
+        using var installation = Registry.LocalMachine.CreateSubKey(@"Software\Boti Windows");
+        installation.SetValue("InstallDirectory", Path.TrimEndingDirectorySeparator(Storage.Root));
     }
 
-    internal static void Uninstall()
+    internal static void Uninstall() => UninstallFrom(Storage.Root);
+
+    internal static void UninstallFrom(string root)
     {
-        RequireInstalledRoot();
+        InstallLocation.CheckInstalled(root);
         if (Status() is not null)
         {
+            if (!IsRegisteredAt(root))
+                throw new InvalidOperationException("Usługa Boti jest zarejestrowana w innym folderze.");
             Stop();
             RunSc("delete", Name);
         }
