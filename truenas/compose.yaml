@@ -1,0 +1,17 @@
+services:
+  boti:
+    image: python:3.13-slim
+    command: ["python", "-B", "-u", "/app/bot.py"]
+    network_mode: host
+    volumes:
+      - type: bind
+        source: /mnt/TWOJA_PULA/boti
+        target: /app
+        read_only: true
+        bind:
+          create_host_path: false
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
