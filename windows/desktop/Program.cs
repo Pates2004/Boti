@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
+using System.Text;
 using System.ServiceProcess;
+using System.Text.Json;
 
 namespace Boti;
 
@@ -84,10 +86,16 @@ internal static class Program
 
     private static int Setup(string command, string[] arguments)
     {
-        if (!IsAdministrator())
-            return 5;
+        string? report = null;
+        if (arguments.Length > 2 && arguments[^2] == "--setup-report")
+        {
+            report = arguments[^1];
+            arguments = arguments[..^2];
+        }
         try
         {
+            if (!IsAdministrator())
+                throw new UnauthorizedAccessException("Instalator Boti wymaga uprawnień administratora.");
             switch (command)
             {
                 case "--setup-check-directory":
@@ -103,8 +111,10 @@ internal static class Program
                     return 0;
                 }
                 case "--setup-install":
-                    WindowsService.Install(arguments.Contains("--resume"), arguments.Contains("--keep-stopped"));
-                    return 0;
+                {
+                    string? warning = WindowsService.Install(arguments.Contains("--resume"), arguments.Contains("--keep-stopped"));
+                    return warning is null ? 0 : ReportSetupError(report, warning, 11);
+                }
                 case "--setup-stop":
                     return WindowsService.StopForUpgrade(arguments.ElementAtOrDefault(1) ?? Storage.Root) ? 10 : 0;
                 case "--setup-resume-at":
@@ -112,6 +122,9 @@ internal static class Program
                     return 0;
                 case "--setup-relocate":
                     return InstallMigration.Relocate(arguments[1], arguments[2]) ? 10 : 0;
+                case "--setup-check-source":
+                    InstallMigration.CheckSource(arguments[1], arguments[2]);
+                    return 0;
                 case "--setup-clean-source":
                     WindowsService.RequireInstalledRoot();
                     InstallMigration.RemoveMigratedCopies(arguments[1], Storage.Root);
@@ -123,7 +136,24 @@ internal static class Program
                     return 2;
             }
         }
-        catch { return 1; }
+        catch (Exception error) { return ReportSetupError(report, SetupErrorMessage(error), 1); }
+    }
+
+    internal static string SetupErrorMessage(Exception error) => error switch
+    {
+        JsonException => "Plik ustawień Boti zawiera nieprawidłowy JSON.",
+        InvalidOperationException { InnerException: Win32Exception native } => $"{error.Message} {native.Message}",
+        _ => error.Message
+    };
+
+    private static int ReportSetupError(string? path, string message, int exitCode)
+    {
+        if (path is not null)
+        {
+            try { File.WriteAllText(path, message, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+        return exitCode;
     }
 
     private static bool IsAdministrator()

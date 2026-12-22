@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -43,10 +44,12 @@ internal static class Storage
     internal static void PrepareDirectories()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
-        var directory = new DirectoryInfo(Data);
-        var security = InstallLocation.CreateDirectorySecurity(privateData: true);
-        if (!directory.Exists)
-            directory.Create(security);
+        PrepareDataDirectory(Data, InstallLocation.CreateDirectorySecurity(privateData: true));
+    }
+
+    internal static void PrepareDataDirectory(string path, DirectorySecurity security)
+    {
+        var directory = security.CreateDirectory(path);
         if (directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
             throw new InvalidOperationException("Katalog ustawień musi znajdować się bezpośrednio w folderze programu.");
         directory.SetAccessControl(security);

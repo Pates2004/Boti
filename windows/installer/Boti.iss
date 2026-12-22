@@ -2,7 +2,7 @@
   #error Run Build.ps1 to prepare the application files.
 #endif
 #ifndef BuildVersion
-  #define BuildVersion "1.0.2"
+  #define BuildVersion "1.0.3"
 #endif
 
 [Setup]
@@ -30,6 +30,7 @@ OutputBaseFilename=Boti-{#BuildVersion}-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupLogging=yes
 
 [Languages]
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
@@ -46,7 +47,7 @@ Name: "{autoprograms}\Boti\Ustawienia"; Filename: "{app}\Boti.exe"; Parameters: 
 Name: "{autoprograms}\Boti\Instrukcja"; Filename: "{app}\Instrukcja.txt"
 
 [Run]
-Filename: "{app}\Boti.exe"; Description: "Otwórz Boti"; Flags: postinstall nowait skipifsilent runasoriginaluser
+Filename: "{app}\Boti.exe"; Description: "Otwórz Boti"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: CanOpenBoti
 
 [UninstallDelete]
 Type: files; Name: "{app}\.boti-install"
@@ -59,19 +60,62 @@ var
   ResumeService: Boolean;
   RuntimeChecked: Boolean;
   InstallCompleted: Boolean;
+  InstallFailed: Boolean;
   PreviousDir: String;
   PreviousUninstaller: String;
+  HelperError: String;
+
+function RunHelper(Folder, Command: String; var ExitCode: Integer): Boolean;
+var
+  ReportFile: String;
+  Details: TArrayOfString;
+  Index: Integer;
+begin
+  ReportFile := ExpandConstant('{tmp}\boti-helper-error.txt');
+  DeleteFile(ReportFile);
+  HelperError := '';
+  Result := Exec(AddBackslash(Folder) + 'Boti.exe', Command + ' --setup-report "' + ReportFile + '"', Folder,
+    SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  if not Result then
+    HelperError := SysErrorMessage(ExitCode)
+  else if LoadStringsFromFile(ReportFile, Details) then
+  begin
+    for Index := 0 to GetArrayLength(Details) - 1 do
+    begin
+      if Index > 0 then
+        HelperError := HelperError + #13#10;
+      HelperError := HelperError + Details[Index];
+    end;
+  end;
+  if HelperError <> '' then
+    Log('Boti ' + Command + ': ' + HelperError)
+  else if not Result or ((ExitCode <> 0) and (ExitCode <> 10)) then
+  begin
+    HelperError := Format('Pomocnik Boti zwrócił kod %d.', [ExitCode]);
+    Log('Boti ' + Command + ': ' + HelperError);
+  end;
+end;
 
 function RunServiceSetup(Command: String; var ExitCode: Integer): Boolean;
 begin
-  Result := Exec(ExpandConstant('{app}\Boti.exe'), Command, ExpandConstant('{app}'),
-    SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  Result := RunHelper(ExpandConstant('{app}'), Command, ExitCode);
 end;
 
 function RunSetupHelper(Command: String; var ExitCode: Integer): Boolean;
 begin
-  Result := Exec(ExpandConstant('{tmp}\Boti.exe'), Command, ExpandConstant('{tmp}'),
-    SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  Result := RunHelper(ExpandConstant('{tmp}'), Command, ExitCode);
+end;
+
+function SetupFailure(MessageText: String): String;
+begin
+  Result := MessageText;
+  if HelperError <> '' then
+    Result := Result + #13#10#13#10 + HelperError;
+end;
+
+function CanOpenBoti(): Boolean;
+begin
+  Result := not InstallFailed;
 end;
 
 procedure InitializeWizard();
@@ -124,7 +168,7 @@ begin
   end;
   if not RunSetupHelper(Command + ' "' + RemoveBackslashUnlessRoot(WizardDirValue) + '" "' + PreviousDir + '"',
     ExitCode) or (ExitCode <> 0) then
-    Result := 'Wybierz osobny, zabezpieczony folder na lokalnym dysku NTFS. Możesz użyć domyślnego folderu lub wpisać ścieżkę nowego folderu.';
+    Result := SetupFailure('Instalator nie może użyć wybranego folderu.');
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -155,11 +199,17 @@ begin
   Result := CheckDestination('--setup-prepare');
   if Result <> '' then
     Exit;
-  if (PreviousDir <> '') and not IsRelocation then
+  if IsRelocation then
+  begin
+    if not RunSetupHelper('--setup-check-source "' + PreviousDir + '" "' + PreviousUninstaller + '"', ExitCode) or
+       (ExitCode <> 0) then
+      Result := SetupFailure('Nie udało się sprawdzić poprzedniej instalacji Boti.');
+  end
+  else if PreviousDir <> '' then
   begin
     if not RunSetupHelper('--setup-stop "' + PreviousDir + '"', ExitCode) or
        ((ExitCode <> 0) and (ExitCode <> 10)) then
-      Result := 'Nie udało się zatrzymać poprzedniej usługi Boti.'
+      Result := SetupFailure('Nie udało się zatrzymać poprzedniej usługi Boti.')
     else
       ResumeService := ResumeService or (ExitCode = 10);
   end;
@@ -173,7 +223,7 @@ begin
     Exit;
   if not RunServiceSetup('--setup-relocate "' + PreviousDir + '" "' + PreviousUninstaller + '"', ExitCode) or
      ((ExitCode <> 0) and (ExitCode <> 10)) then
-    RaiseException('Nie udało się przenieść istniejącej instalacji Boti. Sprawdź log instalatora.');
+    RaiseException(SetupFailure('Nie udało się przenieść istniejącej instalacji Boti.'));
   ResumeService := ExitCode = 10;
 end;
 
@@ -189,12 +239,36 @@ begin
     Command := Command + ' --resume'
   else if IsRelocation and (PreviousUninstaller <> '') then
     Command := Command + ' --keep-stopped';
-  if not RunServiceSetup(Command, ExitCode) or (ExitCode <> 0) then
-    RaiseException('Windows nie przygotował usługi pomocnika Boti.');
+  if not RunServiceSetup(Command, ExitCode) or ((ExitCode <> 0) and (ExitCode <> 11)) then
+  begin
+    InstallFailed := True;
+    SuppressibleMsgBox(SetupFailure('Instalacja Boti jest niekompletna. Windows nie przygotował usługi pomocnika.'),
+      mbError, MB_OK, IDOK);
+    Exit;
+  end;
   InstallCompleted := True;
+  if ExitCode = 11 then
+    SuppressibleMsgBox(SetupFailure('Zainstalowano Boti. Windows zgłosił problem z ustawieniami lub uruchomieniem pomocnika.'),
+      mbInformation, MB_OK, IDOK);
   if IsRelocation then
     if not RunServiceSetup('--setup-clean-source "' + PreviousDir + '"', ExitCode) or (ExitCode <> 0) then
       Log('Boti kept the previous profile files because safe cleanup could not be confirmed.');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and InstallFailed then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := 'Nie ukończono instalacji Boti';
+    WizardForm.FinishedLabel.Caption := 'Szczegóły błędu zapisano w logu instalatora w folderze tymczasowym Windows.';
+  end;
+end;
+
+function GetCustomSetupExitCode(): Integer;
+begin
+  Result := 0;
+  if InstallFailed then
+    Result := 20;
 end;
 
 procedure DeinitializeSetup();
@@ -211,5 +285,5 @@ var
 begin
   Result := RunServiceSetup('--setup-remove', ExitCode) and (ExitCode = 0);
   if not Result then
-    MsgBox('Windows nie usunął usługi pomocnika Boti. Sprawdź ją w usługach Windows.', mbError, MB_OK);
+    SuppressibleMsgBox(SetupFailure('Windows nie usunął usługi pomocnika Boti.'), mbError, MB_OK, IDOK);
 end;

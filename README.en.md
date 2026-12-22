@@ -56,6 +56,7 @@ Press `Ctrl+C` to stop following the logs while leaving the container running. W
 - With the PC switched on, send `/status`. A response verifies the path from Telegram through the server to the Windows helper. Use `/on` while the PC is running to check that the bot can send the wake packet.
 - For the first physical test, save your work and stay within reach of the power button. Send `/off`, wait for a full shutdown, then send `/on` and check `/status`. Boti reports when Windows does not support sleep. Wake from full shutdown depends on the firmware, adapter, and network.
 - The tray menu shows status and logs for the **Windows helper** and can restart or stop it. The Telegram bot log is on the server. Run one container instance per token.
+- If installation fails, find the latest `Setup Log*.txt` file in `%TEMP%`. Setup records the error details reported by Windows there.
 - For an update, the wizard suggests the current folder. If you choose a new folder, Setup moves your profile with the helper's certificate and key. A regular uninstall keeps the profile for a future reinstall. With the same network addresses, the existing server files continue to work. If the Windows address, server address, or Telegram credentials change, save again, export a fresh configuration, and apply it on the server.
 
 [Plain-text installation instructions in Polish](readme.txt)

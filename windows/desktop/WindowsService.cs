@@ -69,13 +69,19 @@ internal static class WindowsService
             Start();
     }
 
-    internal static void Install(bool resume, bool keepStopped)
+    internal static string? Install(bool resume, bool keepStopped)
     {
         InstallLocation.CheckInstalled(Storage.Root);
         Storage.PrepareDirectories();
         if (!File.Exists(Agent))
             throw new InvalidOperationException("Brakuje pliku usługi BotiAgent.exe.");
-        var saved = Storage.Load();
+        Settings? saved = null;
+        string? warning = null;
+        try { saved = Storage.Load(); }
+        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        {
+            warning = Program.SetupErrorMessage(error);
+        }
         var state = Status();
         if (state is not null && !IsRegisteredAt(Storage.Root))
             throw new InvalidOperationException("Usługa Boti jest zarejestrowana w innym folderze.");
@@ -83,19 +89,37 @@ internal static class WindowsService
         RunSc(verb, Name, "binPath=", $"\"{Agent}\"", "obj=", "LocalSystem",
             "start=", saved?.ServiceAutostart == true ? "auto" : "demand",
             "DisplayName=", "Boti — pomocnik Windows");
-        RunSc("description", Name, "Obsługuje stan i polecenia zasilania z aplikacji Boti na serwerze.");
-        if (saved is not null)
-        {
-            SetFirewall(saved.NasIp);
-            SetTrayAutostart(saved.TrayAutostart);
-            if (resume || state is null && !keepStopped)
-            {
-                Start();
-                CheckAgent(saved).GetAwaiter().GetResult();
-            }
-        }
         using var installation = Registry.LocalMachine.CreateSubKey(@"Software\Boti Windows");
         installation.SetValue("InstallDirectory", Path.TrimEndingDirectorySeparator(Storage.Root));
+        try
+        {
+            RunSc("description", Name, "Obsługuje stan i polecenia zasilania z aplikacji Boti na serwerze.");
+            if (saved is not null)
+            {
+                SetFirewall(saved.NasIp);
+                SetTrayAutostart(saved.TrayAutostart);
+                if (resume || state is null && !keepStopped)
+                {
+                    var restoreLegacy = PauseLegacyTask();
+                    try
+                    {
+                        Start();
+                        CheckAgent(saved).GetAwaiter().GetResult();
+                    }
+                    catch
+                    {
+                        if (restoreLegacy is not null)
+                        {
+                            Stop();
+                            restoreLegacy();
+                        }
+                        throw;
+                    }
+                }
+            }
+        }
+        catch (Exception error) { warning = Program.SetupErrorMessage(error); }
+        return warning;
     }
 
     internal static void Uninstall() => UninstallFrom(Storage.Root);

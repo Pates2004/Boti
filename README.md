@@ -56,6 +56,7 @@ docker compose logs -f boti
 - Gdy komputer jest włączony, wyślij `/status`. Odpowiedź potwierdza drogę Telegram → serwer → pomocnik Windows. Możesz też wysłać `/on` bez wyłączania komputera i sprawdzić, czy bot potwierdzi wysłanie pakietu.
 - Przy pierwszym teście fizycznym zapisz pracę i zapewnij sobie dostęp do przycisku zasilania. Użyj `/off`, zaczekaj na pełne zamknięcie, następnie wyślij `/on` i sprawdź `/status`. Uśpienie zależy od sprzętu i Windows. Boti zgłasza brak dostępnego uśpienia. Wybudzanie po pełnym zamknięciu zależy od firmware, karty i sieci.
 - W menu zasobnika znajdziesz stan, log, ustawienia, restart i zatrzymanie **pomocnika Windows**. Log bota Telegrama jest na serwerze. Uruchom jedną instancję kontenera dla danego tokena.
+- Przy błędzie instalacji odszukaj najnowszy plik `Setup Log*.txt` w `%TEMP%`. Instalator zapisuje tam szczegóły zgłoszone przez Windows.
 - Przy aktualizacji kreator podpowiada bieżący folder. Jeśli wybierzesz inny, instalator przeniesie profil z certyfikatem i kluczem pomocnika. Zwykła deinstalacja pozostawia profil na wypadek ponownej instalacji. Przy tej samej adresacji dotychczasowe pliki serwera działają z nowym pomocnikiem. Po zmianie adresu serwera, adresu Windows lub danych Telegrama zapisz ustawienia, wyeksportuj pliki ponownie i zastosuj ten eksport na serwerze.
 
 [Instrukcja w formacie TXT](readme.txt)

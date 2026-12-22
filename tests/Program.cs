@@ -42,6 +42,24 @@ foreach (bool privateData in new[] { false, true })
         "Standard users get read access only outside the private profile");
 }
 
+// Test fresh setup with the current account's ACL, so this check does not need elevation.
+Directory.CreateDirectory(fixture);
+using (var currentUser = WindowsIdentity.GetCurrent())
+{
+    var permissions = new DirectorySecurity();
+    permissions.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+    permissions.AddAccessRule(new(currentUser.User!, FileSystemRights.FullControl,
+        InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+    string freshData = Path.Combine(fixture, "fresh", "Data");
+    Directory.CreateDirectory(Path.GetDirectoryName(freshData)!);
+    Storage.PrepareDataDirectory(freshData, permissions);
+    Check(Directory.Exists(freshData), "Fresh protected Data folder is created and accepted");
+    string fixtureProfile = Path.Combine(freshData, "fixture.txt");
+    File.WriteAllText(fixtureProfile, "fixture");
+    Storage.PrepareDataDirectory(freshData, permissions);
+    Check(File.ReadAllText(fixtureProfile) == "fixture", "Preparing Data again preserves existing files");
+}
+
 string oldRoot = Path.Combine(fixture, "original office");
 string newRoot = Path.Combine(fixture, "moved office");
 foreach (string folder in new[] { oldRoot, newRoot })
